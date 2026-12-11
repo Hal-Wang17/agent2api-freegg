@@ -1,2 +1,38 @@
-# agent2api-freegg
-FreeGG provider for Agent2API: GPT-6.1 Sol via Responses, wallet and daily allowance.
+# FreeGG for Agent2API
+
+在 Agent2API 中使用 FreeGG 的 **GPT-6.1 Sol**。上游模型 ID 为 gpt-6.1-sol，接口为 POST /v1/responses。插件接受普通和流式 Responses 请求。添加账号时会查询 FreeGG 模型列表，核对当前 API Key 是否有权使用该模型。
+
+## 安装与添加账号
+
+1. 在 Agent2API 的「插件」页面安装脚本插件，来源填写 **github:Hal-Wang17/agent2api-freegg**。
+2. 打开「账号 → 添加账号 → FreeGG」，选择登录方式。
+
+| 登录方式 | 适用场景 |
+| --- | --- |
+| 仅 API Key | 填写 FreeGG 模型 API Key，即可调用模型 |
+| API Key + 网站登录 | 填写同一 FreeGG 账号的模型 API Key，在独立浏览器窗口完成网站登录，即可查看钱包和领取每日额度 |
+
+网站登录需要网关电脑上的 Edge 或 Chrome 和可交互的桌面。如果账号使用 GitHub 登录，请在 FreeGG 页面选择 GitHub 并完成授权。完成后窗口自动关闭，网站会话保存在 Agent2API 的账号凭据存储中。钱包和签到归属以本次网站登录的用户为准。
+
+## 模型调用
+
+客户端连接 Agent2API 的 /v1/responses，使用网关访问密钥和网关 /v1/models 列出的模型标识。模型请求中的 input、instructions、tools、stream 等 Responses 字段会传给 FreeGG。
+
+## 余额与签到
+
+| 账号余额列 | 显示内容 |
+| --- | --- |
+| 钱包余额 | 网站账户的当前可用余额（USD） |
+| 账户额度 | 剩余额度，以及网站可提供的已用额度和总额度 |
+| 今日消费 | 北京时间当日的 USD 金额、请求数和输入加输出 tokens。统计缺失的部分显示「未知」 |
+| 每日签到 | 本轮已签到、本轮待领取或签到未确认。已确认的状态附北京时间零点倒计时 |
+
+在「签到中心」手动执行 FreeGG 签到，或把完成网站登录的账号加入已启用的自动计划。FreeGG 按北京时间自然日发放 **Daily allowance**。插件先检查账户的 allowance_date 和当日奖励账单。确认待领取后，刷新一次网站会话，再核对到账。已有当日记录时显示「本轮已签到」。本次领取金额以新出现的奖励账单为准。
+
+查余额优先复用有效的网站授权。网站授权即将过期时需要续期，FreeGG 可能在续期或当天首次网站登录时发放额度。当天再次执行签到会显示「本轮已签到」。
+
+网站会话达到站点规定的有效期、被撤销，或刷新结果无法确认时，选择「API Key + 网站登录」重新授权。使用旧版 SiteCheckin 的用户，可以在新账号独立签到并确认到账后迁移签到计划。
+
+## 本地验证
+
+依次运行 npm ci、npm test 和 npm pack --dry-run。自动测试使用模拟账号和响应，覆盖模型协议、钱包、每日额度及网站会话轮换。

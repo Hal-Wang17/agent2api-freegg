@@ -1,0 +1,32 @@
+{
+  "name": "agent2api-freegg",
+  "version": "0.1.0",
+  "description": "FreeGG GPT-6.1 Sol Responses、账户余额与每日额度",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": "./src/index.mjs",
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hal-Wang17/agent2api-freegg.git"
+  },
+  "magpie": {
+    "name": "FreeGG",
+    "maxConcurrency": 2,
+    "summary": {
+      "zh": "GPT-6.1 Sol、余额查询和每日额度领取。",
+      "en": "GPT-6.1 Sol via Responses, wallet and daily allowance."
+    }
+  }
+}
