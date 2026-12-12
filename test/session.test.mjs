@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import plugin from '../src/index.mjs';
 import { firstSession } from '../src/account.mjs';
 import { dayOf } from '../src/billing.mjs';
@@ -73,6 +74,78 @@ test('two concurrent check-ins make one refresh and one reward', async t => {
   assert.equal(f.state.auth.panel.cookie, 'test-session.successor');
   assert.equal(f.state.auth.panel.hard, seconds + 86400);
 });
+
+for (const firstRevoked of [false, true]) {
+  test(firstRevoked ? 'a revoked session does not stop another account from claiming' :
+    'two FreeGG accounts keep separate rewards and rotated sessions', async t => {
+    t.mock.method(Date, 'now', () => fixed);
+    const scope = new AsyncLocalStorage();
+    const accounts = new Map(['17', '29'].map(uid => [uid, {
+      posts: 0, date: '2025-01-01', phases: [], secret: {
+        type: 'api', key: 'fixture-key-' + uid, uid, panel: {
+          uid, phase: 'ready', cookie: 'fixture-' + uid + '.first', access: 'fixture-access-' + uid,
+          exp: seconds + 800, hard: seconds + 86400,
+        },
+      },
+    }]));
+    const hooks = await plugin({ client: { auth: { async set({ path, body }) {
+      const uid = scope.getStore();
+      const account = accounts.get(uid);
+      assert.equal(path.id, 'freegg');
+      assert.equal(body.panel.uid, uid);
+      assert.equal(body.key, account.secret.key);
+      account.phases.push(body.panel.phase);
+      account.secret = structuredClone(body);
+    } } } });
+
+    t.mock.method(globalThis, 'fetch', async (input, init) => {
+      const uid = scope.getStore();
+      const account = accounts.get(uid);
+      const url = new URL(input);
+      const headers = new Headers(init.headers);
+      const success = data => Response.json({ success: true, data });
+      assert.equal(url.origin, 'https://freegg.app');
+      if (url.pathname === '/api/user/auth/refresh') {
+        assert.equal(init.method, 'POST');
+        assert.equal(headers.get('cookie'), 'new_api_refresh=fixture-' + uid + '.first; new_api_has_session=1');
+        account.posts++;
+        if (firstRevoked && uid === '17') return Response.json({ code: 'AUTH_SESSION_REVOKED' }, { status: 401 });
+        account.date = today.date;
+        return Response.json({ success: true, data: { user: { id: Number(uid) },
+          access_token: 'fixture-successor-' + uid, expires_in: 720, session: { expires_at: seconds + 86400 } } },
+        { headers: { 'set-cookie': 'new_api_refresh=fixture-' + uid + '.next; Path=/; Secure; HttpOnly' } });
+      }
+      assert.equal(init.method, 'GET');
+      assert.equal(headers.get('new-api-user'), uid);
+      assert.equal(headers.get('authorization'), 'Bearer ' + (account.posts ? 'fixture-successor-' : 'fixture-access-') + uid);
+      if (url.pathname === '/api/user/self') {
+        return success({ id: Number(uid), setting: { allowance_date: account.date } });
+      }
+      assert.equal(url.pathname, '/api/log/self');
+      return success({ items: account.posts ? [{ user_id: Number(uid), type: 1, created_at: seconds,
+        content: 'Daily allowance $' + uid }] : [] });
+    });
+
+    const check = uid => scope.run(uid, () => hooks.auth.checkin(async () => structuredClone(accounts.get(uid).secret)));
+    const [first, second] = await Promise.all([check('17'), check('29')]);
+    assert.equal(second.outcome, 'claimed');
+    assert.equal(second.credit, '29 USD');
+    if (firstRevoked) {
+      assert.equal(first.outcome, 'failed');
+      assert.match(first.message, /重新授权/);
+      assert.deepEqual(accounts.get('17').phases, ['pending', 'expired']);
+    } else {
+      assert.equal(first.outcome, 'claimed');
+      assert.equal(first.credit, '17 USD');
+      assert.equal(accounts.get('17').secret.panel.cookie, 'fixture-17.next');
+    }
+    assert.deepEqual(accounts.get('29').phases, ['pending', 'candidate', 'ready']);
+    assert.equal(accounts.get('29').secret.panel.cookie, 'fixture-29.next');
+    assert.equal((await check('29')).outcome, 'done');
+    assert.equal(accounts.get('17').posts, 1);
+    assert.equal(accounts.get('29').posts, 1);
+  });
+}
 
 test('usage uses GET with a valid session; an already credited day does not rotate', async t => {
   const f = await fixture(t);
