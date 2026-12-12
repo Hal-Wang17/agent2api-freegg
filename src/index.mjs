@@ -1,3 +1,4 @@
+import manifest from '../package.json' with { type: 'json' };
 import { API, MODEL, MODEL_SPEC, ServiceError, catalog, cleanKey, inference } from './api.mjs';
 import { accounts, firstSession } from './account.mjs';
 import { dailySpend, dayOf, wallet } from './billing.mjs';
@@ -26,6 +27,7 @@ export default async function FreeGGPlugin(input = {}) {
     },
     auth: {
       provider: 'freegg',
+      icon: manifest.magpie.icon,
       methods: [
         { type: 'oauth', label: 'API Key + 网站登录（钱包和每日签到）', prompts: [keyPrompt], browserMode: 'plugin',
           async authorize(values, { signal } = {}) {

@@ -4,6 +4,8 @@
 
 ## 安装与添加账号
 
+插件卡片和 FreeGG 供应商入口使用随包内嵌的 [FreeGG 官网图标](https://freegg.app/logo.png)。
+
 1. 在 Agent2API 的「插件」页面安装脚本插件，来源填写 **github:Hal-Wang17/agent2api-freegg**。
 2. 打开「账号 → 添加账号 → FreeGG」，选择登录方式。
 
