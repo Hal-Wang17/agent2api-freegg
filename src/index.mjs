@@ -6,6 +6,9 @@ import { signInBrowser } from './browser.mjs';
 
 const keyPrompt = { type: 'password', key: 'apiKey', message: 'FreeGG 模型 API Key',
   validate: value => cleanKey(value?.trim()) ? undefined : '请填写完整的 FreeGG API Key' };
+const websiteLoginInstructions = process.platform === 'win32'
+  ? '将使用运行 Agent2API 的电脑上设置的 HTTPS 默认浏览器（Chrome、Edge 或 Chromium）打开独立登录窗口。'
+  : '将在运行 Agent2API 的电脑上打开独立的 Chrome、Edge 或 Chromium 登录窗口。';
 function message(error) {
   if (error instanceof ServiceError) return error.message;
   return 'FreeGG 请求未完成，请检查网络后重试';
@@ -29,14 +32,16 @@ export default async function FreeGGPlugin(input = {}) {
       provider: 'freegg',
       icon: manifest.magpie.icon,
       methods: [
-        { type: 'oauth', label: 'API Key + 网站登录（钱包和每日签到）', prompts: [keyPrompt], browserMode: 'plugin',
+        // FreeGG opens and owns the temporary window. The host only waits for the result.
+        { type: 'oauth', label: 'API Key + 网站登录（钱包和每日签到）', prompts: [keyPrompt], browserMode: 'none',
+          instructions: websiteLoginInstructions,
           async authorize(values, { signal } = {}) {
             let key, browser;
             try { key = await checkedKey(values, signal); }
             catch (e) { return { type: 'failed', error: message(e) }; }
             try { browser = await signInBrowser(signal); }
-            catch { return { type: 'failed', error: '无法打开 FreeGG 登录页，请确认宿主已安装 Edge 或 Chrome，且能访问 freegg.app' }; }
-            return { url: '', method: 'auto', opened: true, instructions: '请在新打开的浏览器窗口登录 FreeGG，并完成网站验证。登录窗口会自动关闭。',
+            catch (e) { return { type: 'failed', error: e instanceof ServiceError ? e.message : '无法打开 FreeGG 登录页，请确认网关电脑可打开浏览器并访问 freegg.app' }; }
+            return { method: 'auto', instructions: '请在新打开的独立窗口登录 FreeGG，并完成网站验证。登录窗口会自动关闭。',
               async callback(_code, { signal: callbackSignal } = {}) {
                 const stop = callbackSignal ?? signal;
                 try {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import plugin from '../src/index.mjs';
 import { dayOf, dailySpend, wallet, allowance } from '../src/billing.mjs';
-import { loginCookie } from '../src/browser.mjs';
+import { loginCookie, windowsDefaultBrowser } from '../src/browser.mjs';
 
 const model = 'gpt-6.1-sol';
 const endpoint = 'https://freegg.app/v1/responses';
@@ -71,6 +71,26 @@ test('browser handoff recognizes host-only and domain cookies from the official 
   assert.equal(loginCookie([{ ...cookie, domain: 'xfreegg.app' }]), undefined);
   assert.equal(loginCookie([{ ...cookie, secure: false }]), undefined);
   assert.equal(loginCookie([cookie, cookie]), undefined);
+});
+
+test('Windows login uses the associated browser executable and discards profile flags', async () => {
+  const executable = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+  const queries = [];
+  const query = async (...args) => {
+    queries.push(args);
+    return args[1] === '/v' ? '    ProgId    REG_SZ    ChromeHTML\r\n'
+      : '    (Default)    REG_SZ    "' + executable + '" --user-data-dir=C:\\RegularProfile "%1"\r\n';
+  };
+  assert.equal(await windowsDefaultBrowser(query), executable);
+  assert.match(queries[0][0], /https\\UserChoice$/);
+  assert.deepEqual(queries[1], ['HKCR\\ChromeHTML\\shell\\open\\command', '/ve']);
+});
+
+test('Windows login does not substitute another browser for an unsupported default', async () => {
+  const query = async (_path, flag) => flag === '/v' ? 'ProgId    REG_SZ    FirefoxURL'
+    : '(Default)    REG_SZ    "C:\\Program Files\\Mozilla Firefox\\firefox.exe" "%1"';
+  assert.equal(await windowsDefaultBrowser(query), undefined);
+  assert.equal(await windowsDefaultBrowser(async () => 'invalid association'), undefined);
 });
 
 test('daily windows use Beijing midnight and the ChatflowsAI balance format', async () => {

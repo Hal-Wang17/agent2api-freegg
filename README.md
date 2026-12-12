@@ -14,7 +14,9 @@
 | 仅 API Key | 填写 FreeGG 模型 API Key，即可调用模型 |
 | API Key + 网站登录 | 填写同一 FreeGG 账号的模型 API Key，在独立浏览器窗口完成网站登录，即可查看钱包和领取每日额度 |
 
-网站登录需要网关电脑上的 Edge 或 Chrome 和可交互的桌面。如果账号使用 GitHub 登录，请在 FreeGG 页面选择 GitHub 并完成授权。完成后窗口自动关闭，网站会话保存在 Agent2API 的账号凭据存储中。钱包和签到归属以本次网站登录的用户为准。
+网站登录需要网关电脑上的可交互桌面。Windows 会用该电脑的 HTTPS 默认浏览器打开独立登录窗口。如果默认浏览器是 Firefox 或其他不支持的浏览器，请先在 Windows 中将 Chrome、Edge 或 Chromium 设为默认。其他平台需要装有 Chrome、Edge 或 Chromium。
+
+如果 FreeGG 账号通过 GitHub 登录，请在 FreeGG 页面选择 GitHub 并完成授权。独立窗口使用临时浏览器资料，因此可能需要再次登录 GitHub。完成后窗口自动关闭，网站会话保存在 Agent2API 的账号凭据存储中。钱包和签到归属以本次网站登录的用户为准。
 
 ## 模型调用
 
